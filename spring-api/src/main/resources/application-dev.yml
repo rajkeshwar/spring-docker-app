@@ -1,0 +1,86 @@
+spring:
+  application:
+    name: spring-api
+  
+  datasource:
+    # Connect to MySQL running in Docker on port 3307 (to avoid local MySQL on 3306)
+    url: jdbc:mysql://localhost:3307/appdb?createDatabaseIfNotExist=true
+    username: appuser
+    password: apppassword
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+  
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true  # Enable SQL logging for development
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: true  # Pretty print SQL
+        use_sql_comments: true  # Add comments to SQL
+  
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Keycloak running in Docker, accessible at localhost:8080
+          issuer-uri: http://localhost:8080/realms/myrealm
+          jwk-set-uri: http://localhost:8080/realms/myrealm/protocol/openid-connect/certs
+
+server:
+  port: 8080  # Run on host machine port 8080
+  error:
+    include-message: always
+    include-binding-errors: always
+    include-stacktrace: on_param  # Show stack traces for debugging
+
+keycloak:
+  auth-server-url: http://localhost:8080
+  realm: myrealm
+  resource: spring-api-client
+  credentials:
+    secret: 6FP3TB2zAXXSS0kmsPwOTUC7Ps9wSwAc  # Update after Keycloak configuration
+  ssl-required: none
+  public-client: false
+  bearer-only: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: '*'  # Expose all actuator endpoints for development
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always  # Always show health details
+
+logging:
+  level:
+    root: INFO
+    com.example: DEBUG
+    org.springframework.security: DEBUG
+    org.springframework.web: DEBUG
+    org.hibernate.SQL: DEBUG  # Log SQL statements
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE  # Log SQL parameters
+    org.keycloak: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/spring-api.log
+
+# Development profile settings
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  devtools:
+    restart:
+      enabled: true
+    livereload:
+      enabled: true

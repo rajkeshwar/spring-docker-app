@@ -1,0 +1,141 @@
+version: '3.8'
+
+services:
+  # MySQL Database - Publicly accessible for development
+  mysql:
+    image: mysql:8.0
+    container_name: mysql-db
+    restart: unless-stopped
+    env_file:
+      - .env.dev
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-appdb}
+      MYSQL_USER: ${MYSQL_USER:-appuser}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-apppassword}
+    ports:
+      - "3307:3306"  # Exposed on 3307 to avoid conflict with local MySQL
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - dev-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command: 
+      - --default-authentication-plugin=mysql_native_password
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+
+  # Keycloak for Authentication - Publicly accessible
+  keycloak:
+    image: quay.io/keycloak/keycloak:23.0
+    container_name: keycloak
+    restart: unless-stopped
+    env_file:
+      - .env.dev
+    environment:
+      KC_DB: mysql
+      KC_DB_URL: jdbc:mysql://mysql:3306/keycloak
+      KC_DB_USERNAME: ${KC_DB_USERNAME:-keycloak}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:-keycloakpassword}
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_STRICT: false
+      KC_HTTP_ENABLED: true
+      KC_HEALTH_ENABLED: true
+      KC_METRICS_ENABLED: true
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # Development settings
+      KC_LOG_LEVEL: INFO
+      QUARKUS_LOG_LEVEL: INFO
+    command:
+      - start-dev
+      - --http-port=8080
+      - --hostname-strict-https=false
+    ports:
+      - "9090:8080"  # Exposed on 9090 to avoid conflict with Spring Boot on 8080
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - dev-network
+    volumes:
+      - keycloak-data:/opt/keycloak/data    # Persistent data
+    tmpfs:
+      - /tmp:size=512M,mode=1777            # Temporary filesystem
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080;echo -e 'GET /health/ready HTTP/1.1\r\nhost: http://localhost\r\nConnection: close\r\n\r\n' >&3;if [ $? -eq 0 ]; then echo 'Healthcheck Successful';exit 0;else echo 'Healthcheck Failed';exit 1;fi;"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # NGINX - Serves React and proxies to local Spring Boot
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile.dev
+    container_name: nginx-gateway
+    restart: unless-stopped
+    ports:
+      - "80:80"      # HTTP
+      - "443:443"    # HTTPS (if needed)
+    networks:
+      - dev-network
+    volumes:
+      # Mount configs for live editing
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d/dev.conf:/etc/nginx/conf.d/default.conf:ro
+      # React development build (optional - for testing production build locally)
+      - ./react-ui/build:/usr/share/nginx/html:ro
+      # NGINX logs for debugging
+      - ./logs/nginx:/var/log/nginx
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    # Extra hosts to allow NGINX to reach host machine
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # Adminer - Database management tool (optional but helpful)
+  adminer:
+    image: adminer:latest
+    container_name: adminer
+    restart: unless-stopped
+    ports:
+      - "8081:8080"  # Access at http://localhost:8081
+    networks:
+      - dev-network
+    environment:
+      ADMINER_DEFAULT_SERVER: mysql
+      ADMINER_DESIGN: pepa-linha
+
+  # MailCatcher - Email testing (ARM64 compatible)
+  mailcatcher:
+    image: sj26/mailcatcher:latest
+    container_name: mailcatcher
+    restart: unless-stopped
+    ports:
+      - "1025:1025"  # SMTP
+      - "8025:1080"  # Web UI - Access at http://localhost:8025
+    networks:
+      - dev-network
+
+networks:
+  dev-network:
+    driver: bridge
+    name: spring-dev-network
+
+volumes:
+  mysql-data:
+    driver: local
+    name: spring-mysql-data
+  keycloak-data:                         # ← Added
+    driver: local
+    name: spring-keycloak-data

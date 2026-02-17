@@ -1,0 +1,48 @@
+# Environment variables
+.env
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker volumes
+mysql-data/
+
+# Spring Boot
+spring-api/target/
+spring-api/.mvn/
+spring-api/mvnw
+spring-api/mvnw.cmd
+*.jar
+*.war
+*.ear
+
+# React
+react-ui/node_modules/
+react-ui/build/
+react-ui/.env.local
+react-ui/.env.development.local
+react-ui/.env.test.local
+react-ui/.env.production.local
+react-ui/npm-debug.log*
+react-ui/yarn-debug.log*
+react-ui/yarn-error.log*
+
+# Logs
+*.log
+logs/
+
+# SSL Certificates (don't commit private keys)
+nginx/ssl/*.key
+nginx/ssl/*.pem
+
+# Backup files
+*.bak
+*.backup
