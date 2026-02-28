@@ -73,14 +73,16 @@ services:
     container_name: spring-api
     restart: unless-stopped
     environment:
+      ISSUER_URI: http://localhost/realms/master
+      JWK_SET_URI: http://keycloak:8080/realms/master/protocol/openid-connect/certs
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/appdb?createDatabaseIfNotExist=true
       SPRING_DATASOURCE_USERNAME: appuser
       SPRING_DATASOURCE_PASSWORD: apppassword
-      KEYCLOAK_AUTH_SERVER_URL: http://keycloak:8080
-      KEYCLOAK_REALM: myrealm
-      KEYCLOAK_RESOURCE: spring-api-client
-      KEYCLOAK_CREDENTIALS_SECRET: 6FP3TB2zAXXSS0kmsPwOTUC7Ps9wSwAc
       SERVER_PORT: 8080
+      # Use localhost (port 80 is implied) because that's how the frontend sees Keycloak
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost/realms/master
+      # Use the internal docker name for the keys (bypass NGINX for speed)
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/master/protocol/openid-connect/certs
     ports:
       - "8080:8080"  # Exposed for direct access
     depends_on:

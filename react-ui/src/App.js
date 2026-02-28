@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, Navigate } from 'react-router-dom';
 import keycloak from './services/keycloak';
 import Dashboard from './components/Dashboard';
@@ -13,12 +13,18 @@ function App() {
   const [authenticated, setAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [userInfo, setUserInfo] = useState(null);
+  const isRun = useRef(false); // Guard to prevent double init
 
   useEffect(() => {
+    // Prevent double initialization in React 18+ Strict Mode
+    if (isRun.current) return;
+    isRun.current = true;
+
     keycloak
       .init({ 
         onLoad: 'login-required',
-        checkLoginIframe: false 
+        checkLoginIframe: false,
+        pkceMethod: 'S256',
       })
       .then((authenticated) => {
         setAuthenticated(authenticated);
@@ -35,12 +41,12 @@ function App() {
       });
 
     // Token refresh
-    setInterval(() => {
-      keycloak.updateToken(70).catch(() => {
-        console.error('Failed to refresh token');
-        keycloak.logout();
-      });
-    }, 60000);
+    // setInterval(() => {
+    //   keycloak.updateToken(70).catch(() => {
+    //     console.error('Failed to refresh token');
+    //     keycloak.logout();
+    //   });
+    // }, 60000);
   }, []);
 
   const handleLogout = () => {
@@ -81,6 +87,16 @@ function App() {
             <button onClick={handleLogout} className="btn-logout">Logout</button>
           </div>
         </nav>
+
+    <div style={{ padding: '20px' }}>
+      <h1>Authenticated as: {userInfo?.preferred_username}</h1>
+      <button onClick={handleLogout} style={{ padding: '10px', cursor: 'pointer' }}>
+        Logout from Keycloak
+      </button>
+      <hr />
+      <h3>Token Debug:</h3>
+      <code style={{ wordBreak: 'break-all' }}>{keycloak.token}</code>
+    </div>
 
         <main className="main-content">
           <Routes>
