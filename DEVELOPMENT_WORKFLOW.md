@@ -128,14 +128,14 @@ curl http://localhost:8080/public/info
 
 ```bash
 # Save token to variable
-TOKEN=$(curl -s -X POST http://localhost:9090/realms/master/protocol/openid-connect/token \
+# POST http://localhost:9090/realms/master/protocol/openid-connect/token
+TOKEN=$(curl -s -X POST http://localhost/auth/realms/master/protocol/openid-connect/token \
   -H "Content-Type: application/x-www-form-urlencoded" \
   -d "client_id=react-ui-client" \
   -d "username=developer" \
   -d "password=developer123" \
   -d "grant_type=password" | jq -r .access_token)
 
-# Verify token
 echo $TOKEN
 ```
 
@@ -145,7 +145,7 @@ echo $TOKEN
 
 ```bash
 # Get all users
-curl -v -i -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/users
+curl -i -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/users
 
 # Expected: JSON array with 2 users (john.doe, jane.smith)
 

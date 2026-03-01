@@ -4,7 +4,7 @@ import keycloak from './keycloak';
 const API_BASE_URL = '/api';
 
 const api = axios.create({
-  baseURL: 'http://localhost:8080/api',
+  baseURL: 'http://localhost/api',
   headers: {
     'Content-Type': 'application/json'
   }
